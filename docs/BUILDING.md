@@ -7,7 +7,7 @@ Two paths, same output.
 ```sh
 python3 tools/fetch_wireguard_go.sh          # only if src/vendor is empty
 python3 tools/build_click.py --arch arm64 --framework ubuntu-touch-24.04-1.x
-python3 tools/verify_click.py build/protonvpn.ut_1.0.0_arm64.click --arch arm64
+python3 tools/verify_click.py build/protonvpn.ut_1.0.1_arm64.click --arch arm64
 ```
 
 `build_click.py` writes `build/protonvpn.ut_<version>_<arch>.click`: a gzipped

@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to publish (e.g. v1.0.0)"
+        description: "Tag to publish (e.g. v1.0.1)"
         required: true
 
 permissions:
@@ -47,7 +47,7 @@ jobs:
           set -eu
           ls -l dist
           python3 tools/verify_click.py \
-            dist/protonvpn.ut_1.0.0_arm64.click \
+            dist/protonvpn.ut_*_arm64.click \
             --arch arm64 \
             --framework ubuntu-touch-24.04-1.x
 
@@ -62,8 +62,7 @@ jobs:
             --arch arm64 \
             --framework ubuntu-touch-24.04-1.x \
             --output build/
-          if cmp build/protonvpn.ut_1.0.0_arm64.click \
-                 dist/protonvpn.ut_1.0.0_arm64.click; then
+          if cmp build/protonvpn.ut_*_arm64.click dist/protonvpn.ut_*_arm64.click; then
             echo "result=identical" >> "$GITHUB_OUTPUT"
             echo "rebuilt click is byte-identical to the committed one"
           else
@@ -96,24 +95,35 @@ jobs:
             echo "framework:      ubuntu-touch-24.04-1.x"
             echo "architecture:   arm64"
             echo
-            echo "SHA-256 of protonvpn.ut_1.0.0_arm64.click:"
-            (cd dist && sha256sum protonvpn.ut_1.0.0_arm64.click)
+            echo "SHA-256 of the click:"
+            (cd dist && sha256sum *.click)
             echo
             echo "reproducibility: rebuild of this commit -> ${{ steps.reproducible.outputs.result }}"
             echo
             echo "Install on the phone:"
-            echo "  pkcon install-local --allow-untrusted protonvpn.ut_1.0.0_arm64.click"
+            echo "  pkcon install-local --allow-untrusted $(cd dist && ls *.click)"
             echo "Verify first:"
             echo "  sha256sum -c SHA256SUMS"
           } > BUILD-INFO.txt
           cat BUILD-INFO.txt
+
+      - name: Retire superseded broken releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          # v1.0.0 shipped a pre-0.4 tarball that no device can install; it is
+          # deleted here so nobody downloads it. Harmless to skip.
+          if [ "$TAG" != "v1.0.0" ]; then
+            gh release delete v1.0.0 --yes --cleanup-tag 2>/dev/null || true
+          fi
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          assets="dist/protonvpn.ut_1.0.0_arm64.click dist/SHA256SUMS BUILD-INFO.txt"
+          assets="dist/protonvpn.ut_*_arm64.click dist/SHA256SUMS BUILD-INFO.txt"
 
           # An existing release - including a draft, which is what GitHub turns a
           # release into if its tag is deleted - is updated in place; otherwise one
@@ -121,7 +131,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" $assets --clobber
           else
-            notes=docs/release-notes-1.0.0.md
+            notes=$(ls docs/release-notes-*.md | sort -V | tail -1)
             if [ ! -f "$notes" ]; then notes=CHANGELOG.md; fi
             gh release create "$TAG" \
               --title "Proton VPN for Ubuntu Touch $TAG" \

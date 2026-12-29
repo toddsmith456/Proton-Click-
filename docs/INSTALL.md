@@ -16,14 +16,14 @@
 ### From a computer (adb)
 
 ```sh
-adb push build/protonvpn.ut_1.0.0_arm64.click /tmp/
+adb push build/protonvpn.ut_1.0.1_arm64.click /tmp/
 adb shell
 ```
 
 Then on the phone:
 
 ```sh
-pkcon install-local --allow-untrusted /tmp/protonvpn.ut_1.0.0_arm64.click
+pkcon install-local --allow-untrusted /tmp/protonvpn.ut_1.0.1_arm64.click
 ```
 
 `--allow-untrusted` is needed because the click is not signed by OpenStore.
@@ -41,8 +41,8 @@ clickable logs    --arch arm64 --ssh phablet@<phone-ip>
 ### Manually, with nothing but scp
 
 ```sh
-scp build/protonvpn.ut_1.0.0_arm64.click phablet@<phone-ip>:/tmp/
-ssh phablet@<phone-ip> 'pkcon install-local --allow-untrusted /tmp/protonvpn.ut_1.0.0_arm64.click'
+scp build/protonvpn.ut_1.0.1_arm64.click phablet@<phone-ip>:/tmp/
+ssh phablet@<phone-ip> 'pkcon install-local --allow-untrusted /tmp/protonvpn.ut_1.0.1_arm64.click'
 ```
 
 ## 3. Check the framework matches

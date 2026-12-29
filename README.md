@@ -47,17 +47,18 @@ builds a WireGuard tunnel to a Proton server and brings it up system-wide.
 
 ## Install
 
-Prebuilt: grab `protonvpn.ut_1.0.0_arm64.click` from the
+Prebuilt: grab `protonvpn.ut_1.0.1_arm64.click` from the
 [latest release](https://github.com/toddsmith456/Proton-Click-/releases/latest)
-and verify it against the `SHA256SUMS` attached there. Or build it yourself and
-follow this:
+and verify it against the `SHA256SUMS` attached there. (Ignore `v1.0.0`: that
+package was in the pre-0.4 tarball container and cannot install. See
+`CHANGELOG.md`.) Or build it yourself and follow this:
 
 ```sh
 # on the phone, with developer mode enabled
-adb push build/protonvpn.ut_1.0.0_arm64.click /home/phablet/
+adb push build/protonvpn.ut_1.0.1_arm64.click /home/phablet/
 adb shell
 # then, on the device:
-pkcon install-local --allow-untrusted /home/phablet/protonvpn.ut_1.0.0_arm64.click
+pkcon install-local --allow-untrusted /home/phablet/protonvpn.ut_1.0.1_arm64.click
 ```
 
 Or, if you use `clickable` and have SSH on the phone:
@@ -76,8 +77,8 @@ no other route to root on Ubuntu Touch. See [docs/SECURITY.md](docs/SECURITY.md)
 
 ```sh
 python3 tools/build_click.py --arch arm64 --framework ubuntu-touch-24.04-1.x
-python3 tools/verify_click.py build/protonvpn.ut_1.0.0_arm64.click --arch arm64
-python3 -m pytest -q          # 220 tests, no device required
+python3 tools/verify_click.py build/protonvpn.ut_1.0.1_arm64.click --arch arm64
+python3 -m pytest -q          # 225 tests, no device required
 ```
 
 `clickable build --arch arm64` also works; `clickable.yaml` delegates to the same
@@ -108,7 +109,7 @@ checked and how. `docs/TESTPLAN.md` has the full inventory.
   expects (`401` without a token), and `/vpn/v2/clientconfig` - which is public -
   returns the WireGuard port list the app ships as its default, unchanged.
 
-**Verified by 220 automated tests** (`python3 -m pytest -q`), including:
+**Verified by 225 automated tests** (`python3 -m pytest -q`), including:
 
 * bcrypt against libxcrypt and published vectors; PMHash; SRP-6a against an
   independently written server, including proof exchange and session key; the
@@ -146,8 +147,9 @@ checked and how. `docs/TESTPLAN.md` has the full inventory.
 | `src/vendor/` | `wireguard-go` built for arm64/amd64 |
 | `tools/` | Build, verify, live-probe, live-login and binary-fetch scripts |
 | `dist/` | The built click and its SHA256 checksum |
+| `tools/build_click.py` | Builds the click: a Debian archive with `Click-Version: 0.4`, manifest in the control tarball, md5sums, reproducible |
 | `docs/` | Architecture, install, build, security, limitations, test plan, deploy notes |
-| `tests/` | 220 tests; `pytest -q` |
+| `tests/` | 225 tests; `pytest -q` |
 
 ## Licence
 

@@ -5,7 +5,7 @@ with no third-party wheels available to click apps, so everything here is
 standard library plus the vendored pure-Python crypto in this directory.
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 #: Version of the Proton client this build identifies as.  Proton's API gates
 #: requests on ``x-pm-appversion`` and retires old values (``Code`` 5003), so

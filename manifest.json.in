@@ -9,7 +9,7 @@
             "desktop": "protonvpn.desktop"
         }
     },
-    "version": "1.0.0",
+    "version": "1.0.1",
     "maintainer": "Proton VPN for Ubuntu Touch <maintainer@example.invalid>",
     "framework": "@CLICK_FRAMEWORK@"
 }

@@ -1,6 +1,6 @@
 # Test plan and what has actually been verified
 
-220 automated tests, all passing on a plain Debian/Ubuntu machine with Python
+225 automated tests, all passing on a plain Debian/Ubuntu machine with Python
 3.13 and no device:
 
 | Suite | Tests | What it pins down |
@@ -14,7 +14,7 @@
 | `test_wguapi.py` | 14 | UAPI request encoding (hex keys, replace flags, allowed IPs), error translation, and a real unix-socket round trip against a fake interface, plus statistics parsing |
 | `test_api.py` | 29 | Headers/client identity, identity negotiation on 5003, error-code mapping (8002/8003/9001/5002/5003/401/429), host failover on 5xx, network failure, SRP payload contents against the live signed modulus, refusal of a tampered modulus before any proof is computed, 2FA challenge and completion, refresh, logicals v2→v1 fallback, certificate registration fallback |
 | `test_controller.py` | 34 | Settings/session/profile storage and file modes, corrupt-state recovery; the sudo wrapper (password never in argv, only on stdin, prompt/reject detection, trusted-copy check, install path); the connect/disconnect/poll state machine, kill-switch and port settings propagation, imported-profile connect, error mapping to UI kinds |
-| `test_packaging.py` | 13 | Builds the click for arm64 and amd64 with the real builder, then runs the real verifier over the artefact: manifest substitution, AppArmor policy version, only the matching `wireguard-go` binary present, no tests/`.pyc`/docs, refusal to package a stray private key, byte-identical rebuilds (with and without SOURCE_DATE_EPOCH), the verifier failing on a wrong architecture or framework, and the release workflow shipping the committed artefact rather than an unrelated rebuild |
+| `test_packaging.py` | 18 | Builds the click for arm64 and amd64 with the real builder and inspects the container it produces (ar archive, `Click-Version: 0.4`, `_click-binary` marker, control/manifest agreement, md5sums covering every payload file, preinst), then runs the real verifier over the artefact: manifest substitution, AppArmor policy version, only the matching `wireguard-go` binary present, no tests/`.pyc`/docs, rejection of a pre-0.4 tarball or a click without its marker, refusal to package a stray private key, byte-identical rebuilds (with and without SOURCE_DATE_EPOCH), the verifier failing on a wrong architecture or framework, and the release workflow shipping the committed artefact rather than an unrelated rebuild |
 | `test_backend.py` | 13 | Every PyOtherSide event the QML listens for, settings round-trip, version override, import validation, file reading, password slots, non-blocking behaviour |
 
 Plus:

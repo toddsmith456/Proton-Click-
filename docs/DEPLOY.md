@@ -28,8 +28,11 @@ To enable pushes:
 `.github/workflows/release.yml` built, verified and attached the assets:
 
 * <https://github.com/toddsmith456/Proton-Click-/releases/tag/v1.0.0>
-* assets: `protonvpn.ut_1.0.0_arm64.click`, `SHA256SUMS`, `BUILD-INFO.txt`
-* sha256 `69c4ea8a0b75a67c3ea8ec2e2f257af31fee0ce4a59b670777f7f0946bedfdad`
+* assets: `protonvpn.ut_1.0.1_arm64.click`, `SHA256SUMS`, `BUILD-INFO.txt`
+* sha256 `a7133a7288f0d67ca7eb23ff2e4a8e0134bbc9b3f0d378cc98ee2d11fdab0492`
+* `v1.0.0` was withdrawn: its package used the pre-0.4 tarball container and
+  could not install. The workflow deletes that release when publishing a later
+  tag, so nobody picks it up.
 
 To cut the next one:
 
@@ -58,7 +61,7 @@ Two things the workflow deliberately does:
 
 ```sh
 python3 tools/build_click.py --arch arm64 --framework ubuntu-touch-24.04-1.x --output dist/
-python3 tools/verify_click.py dist/protonvpn.ut_1.0.0_arm64.click --arch arm64
+python3 tools/verify_click.py dist/protonvpn.ut_1.0.1_arm64.click --arch arm64
 (cd dist && sha256sum *.click > SHA256SUMS)
 ```
 
@@ -68,6 +71,13 @@ same bytes and the same SHA-256. CI enforces that - it rebuilds the click, `cmp`
 it against the committed one, and publishes the committed file, so the hash in
 `dist/SHA256SUMS`, the hash in the release, and the hash you get after a local
 build are all the same number.
+
+A click is a **Debian archive**, not a tarball: `debian-binary`, `_click-binary`
+(with `0.4`), `control.tar.gz` holding `control` + `manifest` + `md5sums` +
+`preinst`, and `data.tar.gz` holding the app tree. `Click-Version: 0.4` in the
+control file plus the marker is what makes `click install` and
+`pkcon install-local` accept it. `tools/verify_click.py` checks all of that, and
+refuses a pre-0.4 tarball with a message rather than passing it.
 
 The committed artefact in `dist/` is arm64 for `ubuntu-touch-24.04-1.x`, which is
 what the Pixel 3a runs. `armhf` and `amd64` builds are produced by the same
