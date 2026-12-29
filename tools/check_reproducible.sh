@@ -18,7 +18,9 @@ if [ -z "$WORK" ]; then
 fi
 trap '[ "$CLEANUP" = yes ] && rm -rf "$WORK"' EXIT
 
-committed=$(ls "$ROOT"/dist/*.click 2>/dev/null | head -1 || true)
+# Newest version wins, so a leftover older click in dist/ cannot mask the real
+# artefact (that is one way a stale file hides in a release).
+committed=$(ls "$ROOT"/dist/*.click 2>/dev/null | sort -V | tail -1 || true)
 if [ -z "$committed" ]; then
     echo "reproducibility: no committed click in dist/ to compare against"
     exit 2
@@ -27,7 +29,7 @@ fi
 python3 "$ROOT/tools/build_click.py" \
     --arch arm64 --framework ubuntu-touch-24.04-1.x \
     --output "$WORK/" --quiet
-rebuilt=$(ls "$WORK"/*.click | head -1)
+rebuilt=$(ls "$WORK"/*.click | sort -V | tail -1)
 
 if cmp "$rebuilt" "$committed"; then
     echo "reproducibility: identical ($(basename "$committed"))"
