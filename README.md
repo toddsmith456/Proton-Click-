@@ -47,6 +47,11 @@ builds a WireGuard tunnel to a Proton server and brings it up system-wide.
 
 ## Install
 
+Prebuilt: grab `protonvpn.ut_1.0.0_arm64.click` from the
+[latest release](https://github.com/toddsmith456/Proton-Click-/releases/latest)
+and verify it against the `SHA256SUMS` attached there. Or build it yourself and
+follow this:
+
 ```sh
 # on the phone, with developer mode enabled
 adb push build/protonvpn.ut_1.0.0_arm64.click /home/phablet/
