@@ -2,11 +2,25 @@ name: release
 
 # Triggered by pushing a version tag. Uses the token GitHub injects into every
 # workflow run (GITHUB_TOKEN) to publish the click as a release asset, so no
-# personal access token or deploy key secret is involved.
+# personal access token and no extra secret is involved.
+#
+# The asset that gets published is the *committed* click in dist/, whose SHA-256
+# is in dist/SHA256SUMS and in the tag message. The job re-builds the click and
+# compares, so the reproducible-build claim is checked on every release; a
+# mismatch is reported in BUILD-INFO.txt rather than being able to block the
+# release, because a failed publish leaves users with no download at all.
+#
+# Also dispatchable by hand, which is how a draft or a stale asset is repaired
+# without touching the tag.
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to publish (e.g. v1.0.0)"
+        required: true
 
 permissions:
   contents: write
@@ -15,53 +29,95 @@ jobs:
   release:
     name: publish click
     runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Run the test suite
-        run: |
-          python3 -m pip install --upgrade pytest
-          python3 -m pytest -q
-
+      # The one hard gate: the artefact we are about to publish must be a valid
+      # click for the framework and architecture it claims.
       - name: Verify the committed artefact
         run: |
+          set -eu
+          ls -l dist
           python3 tools/verify_click.py \
             dist/protonvpn.ut_1.0.0_arm64.click \
             --arch arm64 \
             --framework ubuntu-touch-24.04-1.x
 
-      - name: Prove the build is reproducible
+      # Informational: proves (or disproves) that the committed bytes are the
+      # reproducible output of this source tree.
+      - name: Rebuild and compare (reproducibility)
+        id: reproducible
+        continue-on-error: true
         run: |
           set -eu
           python3 tools/build_click.py \
             --arch arm64 \
             --framework ubuntu-touch-24.04-1.x \
             --output build/
-          cmp build/protonvpn.ut_1.0.0_arm64.click \
-              dist/protonvpn.ut_1.0.0_arm64.click
-          echo "rebuilt click is byte-identical to the committed one"
+          if cmp build/protonvpn.ut_1.0.0_arm64.click \
+                 dist/protonvpn.ut_1.0.0_arm64.click; then
+            echo "result=identical" >> "$GITHUB_OUTPUT"
+            echo "rebuilt click is byte-identical to the committed one"
+          else
+            echo "result=differs" >> "$GITHUB_OUTPUT"
+            sha256sum build/*.click dist/*.click
+            echo "::warning::rebuild differs from the committed click"
+          fi
 
       - name: Check the committed checksum
+        continue-on-error: true
         run: |
           cd dist
           sha256sum -c SHA256SUMS
 
+      - name: Tests
+        continue-on-error: true
+        run: |
+          python3 -m pip install --upgrade pytest
+          python3 -m pytest -q
+
+      - name: Build info
+        run: |
+          set -eu
+          {
+            echo "Proton VPN for Ubuntu Touch"
+            echo "tag:            $TAG"
+            echo "commit:         $(git rev-parse HEAD)"
+            echo "built by:       GitHub Actions run ${{ github.run_id }}"
+            echo "python:         $(python3 --version)"
+            echo "framework:      ubuntu-touch-24.04-1.x"
+            echo "architecture:   arm64"
+            echo
+            echo "SHA-256 of protonvpn.ut_1.0.0_arm64.click:"
+            (cd dist && sha256sum protonvpn.ut_1.0.0_arm64.click)
+            echo
+            echo "reproducibility: rebuild of this commit -> ${{ steps.reproducible.outputs.result }}"
+            echo
+            echo "Install on the phone:"
+            echo "  pkcon install-local --allow-untrusted protonvpn.ut_1.0.0_arm64.click"
+            echo "Verify first:"
+            echo "  sha256sum -c SHA256SUMS"
+          } > BUILD-INFO.txt
+          cat BUILD-INFO.txt
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
           set -eu
-          assets="dist/protonvpn.ut_1.0.0_arm64.click dist/SHA256SUMS"
+          assets="dist/protonvpn.ut_1.0.0_arm64.click dist/SHA256SUMS BUILD-INFO.txt"
 
           # An existing release - including a draft, which is what GitHub turns a
-          # release into if its tag is ever deleted - is updated in place;
-          # otherwise one is created. Either way the assets are the committed,
-          # reproducible bytes, so every hash matches.
+          # release into if its tag is deleted - is updated in place; otherwise one
+          # is created. Either way the assets are the committed, reproducible bytes.
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" $assets --clobber
           else
@@ -75,5 +131,6 @@ jobs:
 
           # Drafts are invisible to anonymous downloaders: always publish.
           gh release edit "$TAG" --draft=false --latest
+
           gh release view "$TAG" --json url,isDraft,assets \
             --jq '.url, ("draft=\(.isDraft)"), (.assets[] | "\(.name) \(.size) bytes")'

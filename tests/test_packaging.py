@@ -170,4 +170,9 @@ def test_release_workflow_ships_the_committed_artefact():
     # It must not rebuild-and-attach (that would publish hashes nobody can match)
     assert "cmp build/protonvpn.ut_1.0.0_arm64.click" in content
     assert "gh release create" in content and "gh release upload" in content
-    assert "sha256sum -c SHA256SUMS" in content
+    # Publishing must survive a reproducibility mismatch, and must always end
+    # with a published (not draft) release.
+    assert "--draft=false" in content
+    assert "continue-on-error: true" in content
+    # The asset list is the committed click plus its checksum.
+    assert "dist/protonvpn.ut_1.0.0_arm64.click dist/SHA256SUMS" in content
