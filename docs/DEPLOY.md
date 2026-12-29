@@ -29,7 +29,7 @@ To enable pushes:
 
 * <https://github.com/toddsmith456/Proton-Click-/releases/tag/v1.0.0>
 * assets: `protonvpn.ut_1.0.1_arm64.click`, `SHA256SUMS`, `BUILD-INFO.txt`
-* sha256 `a7133a7288f0d67ca7eb23ff2e4a8e0134bbc9b3f0d378cc98ee2d11fdab0492`
+* sha256 `f9d433272d684b80fd579aeb4650771dc779424670067d4e5a6f0ec44c0b1494`
 * `v1.0.0` was withdrawn: its package used the pre-0.4 tarball container and
   could not install. The workflow deletes that release when publishing a later
   tag, so nobody picks it up.
