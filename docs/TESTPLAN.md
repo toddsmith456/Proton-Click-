@@ -1,6 +1,6 @@
 # Test plan and what has actually been verified
 
-219 automated tests, all passing on a plain Debian/Ubuntu machine with Python
+220 automated tests, all passing on a plain Debian/Ubuntu machine with Python
 3.13 and no device:
 
 | Suite | Tests | What it pins down |

@@ -176,3 +176,32 @@ def test_release_workflow_ships_the_committed_artefact():
     assert "continue-on-error: true" in content
     # The asset list is the committed click plus its checksum.
     assert "dist/protonvpn.ut_1.0.0_arm64.click dist/SHA256SUMS" in content
+
+
+def test_committed_click_matches_the_current_tree():
+    """dist/ must be the reproducible output of this tree, not a stale build.
+
+    A click that lags behind the source by even one documentation edit has a
+    hash that no rebuild can reproduce, which quietly breaks the promise the
+    release notes make.  This is the guard for that.
+    """
+    committed = os.path.join(ROOT, "dist", "protonvpn.ut_1.0.0_arm64.click")
+    assert os.path.exists(committed), (
+        "dist/ has no click; build one with tools/build_click.py --arch arm64")
+    with tempfile.TemporaryDirectory() as directory:
+        fresh = os.path.join(directory, "fresh.click")
+        result = run(BUILD, "--arch", "arm64", "--quiet", "--output", fresh)
+        assert result.returncode == 0, result.stderr
+        with open(fresh, "rb") as handle:
+            rebuilt = handle.read()
+    with open(committed, "rb") as handle:
+        shipped = handle.read()
+    assert rebuilt == shipped, (
+        "dist/ is stale: rebuild it with\n"
+        "  python3 tools/build_click.py --arch arm64 "
+        "--framework ubuntu-touch-24.04-1.x --output dist/\n"
+        "and update dist/SHA256SUMS")
+    with open(os.path.join(ROOT, "dist", "SHA256SUMS")) as handle:
+        recorded = handle.read().split()[0]
+    import hashlib
+    assert recorded == hashlib.sha256(shipped).hexdigest(), "SHA256SUMS is stale"
