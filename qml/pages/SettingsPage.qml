@@ -187,12 +187,13 @@ Page {
         Dialog {
             id: dialog
             title: i18n.tr("Client version")
-            text: i18n.tr("Proton periodically retires client versions. If sign-in "
-                          + "fails with \"version no longer supported\", enter the "
-                          + "version of a current Proton app, e.g. 4.22.0.")
+            text: i18n.tr("Proton periodically retires client versions, and the app "
+                          + "normally works around that by itself. Leave this empty "
+                          + "unless you need to force a specific client version, "
+                          + "e.g. 5.30.0.0 or windows-vpn@4.22.0+deb12.")
             TextField {
                 id: versionField
-                placeholderText: "4.22.0"
+                placeholderText: i18n.tr("automatic (recommended)")
                 text: app.settings.app_version || ""
             }
             Button {

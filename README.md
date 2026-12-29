@@ -139,7 +139,9 @@ checked and how. `docs/TESTPLAN.md` has the full inventory.
 | `src/protonvpn/` | Everything else: SRP, bcrypt, X25519, API client, WireGuard config, routing plan, UAPI, storage, controller |
 | `src/helper_root.py` | The only code that runs as root, invoked through `sudo` |
 | `src/vendor/` | `wireguard-go` built for arm64/amd64 |
-| `tools/` | Build, verify, live-login and binary-fetch scripts |
+| `tools/` | Build, verify, live-probe, live-login and binary-fetch scripts |
+| `dist/` | The built click and its SHA256 checksum |
+| `docs/` | Architecture, install, build, security, limitations, test plan, deploy notes |
 | `tests/` | 216 tests; `pytest -q` |
 
 ## Licence
