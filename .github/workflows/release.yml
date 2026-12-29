@@ -57,9 +57,12 @@ jobs:
         run: |
           set -eu
           assets="dist/protonvpn.ut_1.0.0_arm64.click dist/SHA256SUMS"
+
+          # An existing release - including a draft, which is what GitHub turns a
+          # release into if its tag is ever deleted - is updated in place;
+          # otherwise one is created. Either way the assets are the committed,
+          # reproducible bytes, so every hash matches.
           if gh release view "$TAG" >/dev/null 2>&1; then
-            # Re-running for an existing tag: replace the assets with the
-            # committed, reproducible ones so the hashes always agree.
             gh release upload "$TAG" $assets --clobber
           else
             notes=docs/release-notes-1.0.0.md
@@ -67,8 +70,10 @@ jobs:
             gh release create "$TAG" \
               --title "Proton VPN for Ubuntu Touch $TAG" \
               --notes-file "$notes" \
-              --latest \
               $assets
           fi
-          gh release view "$TAG" --json url,assets \
-            --jq '.url, (.assets[] | "\(.name) \(.size) bytes")'
+
+          # Drafts are invisible to anonymous downloaders: always publish.
+          gh release edit "$TAG" --draft=false --latest
+          gh release view "$TAG" --json url,isDraft,assets \
+            --jq '.url, ("draft=\(.isDraft)"), (.assets[] | "\(.name) \(.size) bytes")'
