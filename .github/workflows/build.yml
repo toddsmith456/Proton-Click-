@@ -1,0 +1,43 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: python3 -m pip install --upgrade pytest
+      - name: Run the suite
+        run: python3 -m pytest -q
+
+  click:
+    name: click (arm64)
+    runs-on: ubuntu-24.04
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build
+        run: python3 tools/build_click.py --arch arm64 --framework ubuntu-touch-24.04-1.x --output dist/
+      - name: Verify
+        run: python3 tools/verify_click.py dist/protonvpn.ut_1.0.0_arm64.click --arch arm64 --framework ubuntu-touch-24.04-1.x
+      - name: Checksum
+        run: cd dist && sha256sum *.click > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: protonvpn-ut-arm64-click
+          path: |
+            dist/*.click
+            dist/SHA256SUMS

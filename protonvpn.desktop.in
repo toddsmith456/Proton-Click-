@@ -1,0 +1,12 @@
+[Desktop Entry]
+_Name=Proton VPN
+_Comment=Unofficial Proton VPN client with WireGuard
+_GenericName=VPN
+Exec=qmlscene %U qml/Main.qml
+Icon=assets/logo.svg
+Terminal=false
+Type=Application
+X-Lomiri-Touch=true
+Keywords=vpn;proton;wireguard;privacy;security;
+Categories=Network;Security;
+X-Ubuntu-Splash-Color=#3b1f9e

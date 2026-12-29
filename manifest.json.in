@@ -1,0 +1,15 @@
+{
+    "name": "protonvpn.ut",
+    "description": "Unofficial Proton VPN client with WireGuard",
+    "architecture": "@CLICK_ARCH@",
+    "title": "Proton VPN",
+    "hooks": {
+        "protonvpn": {
+            "apparmor": "protonvpn.apparmor",
+            "desktop": "protonvpn.desktop"
+        }
+    },
+    "version": "1.0.0",
+    "maintainer": "Proton VPN for Ubuntu Touch <maintainer@example.invalid>",
+    "framework": "@CLICK_FRAMEWORK@"
+}

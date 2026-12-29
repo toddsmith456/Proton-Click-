@@ -1,0 +1,14 @@
+clickable_minimum_required: "8.4.0"
+builder: custom
+kill: qmlscene
+
+# Ubuntu Touch 24.04-1.x (Noble, Qt 5.15, AppArmor policy 2404.1).
+# Override with CLICKABLE_FRAMEWORK=ubuntu-touch-24.04-1.x for a 24.04 build;
+# 20.04 devices need their own build (see docs/BUILDING.md).
+framework: ubuntu-touch-24.04-1.x
+
+build: tools/build_click.py --arch ${ARCH} --framework ${SDK_FRAMEWORK} --output ${INSTALL_DIR}
+install_lib: false
+
+scripts:
+  prebuild: tools/fetch_wireguard_go.sh

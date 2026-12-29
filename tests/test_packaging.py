@@ -1,0 +1,130 @@
+"""The packaging tools, exercised end to end.
+
+These run the real builder and the real verifier rather than mocking them: the
+artefact that ships is the thing under test.  Both architectures are built, then
+verified, and the verifier is also pointed at deliberately broken clicks to prove
+it fails when it should.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BUILD = os.path.join(ROOT, "tools", "build_click.py")
+VERIFY = os.path.join(ROOT, "tools", "verify_click.py")
+
+
+def run(script, *args):
+    return subprocess.run([sys.executable, script] + list(args),
+                          capture_output=True, text=True, cwd=ROOT)
+
+
+@pytest.fixture(scope="module")
+def arm64_click():
+    with tempfile.TemporaryDirectory() as directory:
+        path = os.path.join(directory, "protonvpn.ut_1.0.0_arm64.click")
+        result = run(BUILD, "--arch", "arm64",
+                     "--framework", "ubuntu-touch-24.04-1.x", "--output", path)
+        assert result.returncode == 0, result.stdout + result.stderr
+        yield path
+
+
+def test_arm64_click_builds_and_verifies(arm64_click):
+    result = run(VERIFY, arm64_click, "--arch", "arm64",
+                 "--framework", "ubuntu-touch-24.04-1.x")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "click looks installable" in result.stdout
+
+
+def test_manifest_is_substituted(arm64_click):
+    with tarfile.open(arm64_click) as tar:
+        manifest = json.loads(tar.extractfile("manifest.json").read())
+    assert manifest["name"] == "protonvpn.ut"
+    assert manifest["architecture"] == "arm64"
+    assert manifest["framework"] == "ubuntu-touch-24.04-1.x"
+    assert manifest["hooks"]["protonvpn"]["apparmor"] == "protonvpn.apparmor"
+    assert "@CLICK" not in json.dumps(manifest)
+
+
+def test_apparmor_policy_matches_the_framework(arm64_click):
+    with tarfile.open(arm64_click) as tar:
+        policy = json.loads(tar.extractfile("protonvpn.apparmor").read())
+    assert policy["policy_version"] == "2404.1"
+    assert policy["template"] == "unconfined"
+    assert "networking" in policy["policy_groups"]
+
+
+def test_only_the_arm64_userspace_binary_is_shipped(arm64_click):
+    with tarfile.open(arm64_click) as tar:
+        names = tar.getnames()
+        binary = tar.extractfile("src/vendor/wireguard-go-arm64").read()
+    assert "src/vendor/wireguard-go-amd64" not in names
+    assert binary[:4] == b"\x7fELF"
+    assert int.from_bytes(binary[18:20], "little") == 0xB7  # EM_AARCH64
+
+
+def test_python_sources_and_qml_are_included_but_not_tests(arm64_click):
+    with tarfile.open(arm64_click) as tar:
+        names = set(tar.getnames())
+    for needed in ("qml/Main.qml", "qml/pages/HomePage.qml", "src/backend.py",
+                   "src/helper_root.py", "src/protonvpn/engine.py",
+                   "src/protonvpn/pgp.py", "src/protonvpn/ed25519.py",
+                   "assets/logo.svg", "assets/logo.png", "LICENSE"):
+        assert needed in names, needed
+    assert not [name for name in names if name.startswith("tests/")]
+    assert not [name for name in names if name.endswith(".pyc")]
+    assert not [name for name in names if "docs/" in name]
+
+
+def test_amd64_build_picks_the_other_binary():
+    with tempfile.TemporaryDirectory() as directory:
+        path = os.path.join(directory, "amd64.click")
+        assert run(BUILD, "--arch", "amd64", "--output", path).returncode == 0
+        result = run(VERIFY, path, "--arch", "amd64")
+        assert result.returncode == 0, result.stdout
+        with tarfile.open(path) as tar:
+            names = tar.getnames()
+            binary = tar.extractfile("src/vendor/wireguard-go-amd64").read()
+        assert "src/vendor/wireguard-go-arm64" not in names
+        assert int.from_bytes(binary[18:20], "little") == 0x3E  # EM_X86_64
+
+
+def test_verifier_catches_a_wrong_architecture(arm64_click):
+    result = run(VERIFY, arm64_click, "--arch", "amd64")
+    assert result.returncode == 1
+    assert "expected amd64" in result.stdout
+
+
+def test_verifier_catches_a_wrong_framework(arm64_click):
+    result = run(VERIFY, arm64_click, "--framework", "ubuntu-sdk-20.04")
+    assert result.returncode == 1
+    assert "framework" in result.stdout
+
+
+def test_builder_refuses_to_package_a_private_key():
+    """A stray key file must stop the build rather than ship in a click."""
+    stray = os.path.join(ROOT, "assets", "leaked.key")
+    with open(stray, "w") as handle:
+        handle.write("-----BEGIN OPENSSH PRIVATE KEY-----\nnot really\n")
+    try:
+        with tempfile.TemporaryDirectory() as directory:
+            result = run(BUILD, "--arch", "arm64",
+                         "--output", os.path.join(directory, "x.click"))
+        assert result.returncode == 1
+        assert "looks like it contains a secret" in result.stderr
+    finally:
+        os.unlink(stray)
+
+
+def test_clickable_yaml_delegates_to_the_same_builder():
+    with open(os.path.join(ROOT, "clickable.yaml")) as handle:
+        content = handle.read()
+    assert "builder: custom" in content
+    assert "tools/build_click.py" in content
+    assert "ubuntu-touch-24.04-1.x" in content
