@@ -78,7 +78,7 @@ no other route to root on Ubuntu Touch. See [docs/SECURITY.md](docs/SECURITY.md)
 ```sh
 python3 tools/build_click.py --arch arm64 --framework ubuntu-touch-24.04-1.x
 python3 tools/verify_click.py build/protonvpn.ut_1.0.1_arm64.click --arch arm64
-python3 -m pytest -q          # 225 tests, no device required
+python3 -m pytest -q          # 227 tests, no device required
 ```
 
 `clickable build --arch arm64` also works; `clickable.yaml` delegates to the same
@@ -109,7 +109,7 @@ checked and how. `docs/TESTPLAN.md` has the full inventory.
   expects (`401` without a token), and `/vpn/v2/clientconfig` - which is public -
   returns the WireGuard port list the app ships as its default, unchanged.
 
-**Verified by 225 automated tests** (`python3 -m pytest -q`), including:
+**Verified by 227 automated tests** (`python3 -m pytest -q`), including:
 
 * bcrypt against libxcrypt and published vectors; PMHash; SRP-6a against an
   independently written server, including proof exchange and session key; the
@@ -149,7 +149,7 @@ checked and how. `docs/TESTPLAN.md` has the full inventory.
 | `dist/` | The built click and its SHA256 checksum |
 | `tools/build_click.py` | Builds the click: a Debian archive with `Click-Version: 0.4`, manifest in the control tarball, md5sums, reproducible |
 | `docs/` | Architecture, install, build, security, limitations, test plan, deploy notes |
-| `tests/` | 225 tests; `pytest -q` |
+| `tests/` | 227 tests; `pytest -q` |
 
 ## Licence
 

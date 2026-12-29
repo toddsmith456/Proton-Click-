@@ -273,9 +273,47 @@ def test_workflows_and_clickable_agree_with_the_builder():
         release = handle.read()
     with open(os.path.join(ROOT, "clickable.yaml")) as handle:
         clickable = handle.read()
-    assert "cmp build/protonvpn.ut_*_arm64.click" in release
+    assert "tools/check_reproducible.sh" in release
     assert "gh release create" in release and "gh release upload" in release
     assert "--draft=false" in release
     assert "continue-on-error: true" in release
     assert "builder: custom" in clickable
     assert "tools/build_click.py" in clickable
+
+
+def test_reproducibility_script_agrees_with_the_committed_click(tmp_path):
+    """The release workflow calls this script; it must work on a clean checkout."""
+    script = os.path.join(ROOT, "tools", "check_reproducible.sh")
+    result = subprocess.run(["sh", script, str(tmp_path)], capture_output=True,
+                            text=True, cwd=ROOT)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "reproducibility: identical" in result.stdout
+
+
+def test_reproducibility_script_reports_a_stale_dist(tmp_path):
+    """And it must fail loudly when dist/ does not match the tree."""
+    stale = tmp_path / "stale"
+    stale.mkdir()
+    committed = committed_click()
+    # A click that is not the reproducible output of this tree (one byte off).
+    data = bytearray(open(committed, "rb").read())
+    data[-1] ^= 0xFF
+    (stale / "protonvpn.ut_stale_arm64.click").write_bytes(bytes(data))
+    workdir = tmp_path / "work"
+    workdir.mkdir()
+    script = os.path.join(ROOT, "tools", "check_reproducible.sh")
+    # Point the script at a tree whose dist/ is the stale one.
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    for name in ("tools", "src", "qml", "assets"):
+        os.symlink(os.path.join(ROOT, name), os.path.join(tree, name))
+    for name in ("manifest.json.in", "protonvpn.desktop.in", "protonvpn.apparmor",
+                 "LICENSE", "README.md", "THIRD_PARTY_NOTICES.md"):
+        path = os.path.join(ROOT, name)
+        if os.path.exists(path):
+            os.symlink(path, os.path.join(tree, name))
+    os.symlink(stale, os.path.join(tree, "dist"))
+    result = subprocess.run(["sh", os.path.join(tree, "tools", "check_reproducible.sh"),
+                             str(workdir)], capture_output=True, text=True, cwd=tree)
+    assert result.returncode == 1
+    assert "reproducibility: differs" in result.stdout

@@ -52,24 +52,22 @@ jobs:
             --framework ubuntu-touch-24.04-1.x
 
       # Informational: proves (or disproves) that the committed bytes are the
-      # reproducible output of this source tree.
+      # reproducible output of this source tree. Never fails the job - a failed
+      # publish would leave users with no download at all.
       - name: Rebuild and compare (reproducibility)
         id: reproducible
-        continue-on-error: true
         run: |
-          set -eu
-          python3 tools/build_click.py \
-            --arch arm64 \
-            --framework ubuntu-touch-24.04-1.x \
-            --output build/
-          if cmp build/protonvpn.ut_*_arm64.click dist/protonvpn.ut_*_arm64.click; then
+          set +e
+          tools/check_reproducible.sh > /tmp/reproducible.log 2>&1
+          status=$?
+          cat /tmp/reproducible.log
+          if [ "$status" -eq 0 ]; then
             echo "result=identical" >> "$GITHUB_OUTPUT"
-            echo "rebuilt click is byte-identical to the committed one"
           else
             echo "result=differs" >> "$GITHUB_OUTPUT"
-            sha256sum build/*.click dist/*.click
-            echo "::warning::rebuild differs from the committed click"
+            echo "::warning::the committed click is not reproduced by this tree"
           fi
+          exit 0
 
       - name: Check the committed checksum
         continue-on-error: true

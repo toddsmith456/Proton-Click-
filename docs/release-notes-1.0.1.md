@@ -28,7 +28,7 @@ sha256sum -c SHA256SUMS
 
 Against Proton's live API, without an account (`tools/live_probe.py`): the client identity is accepted, `/auth/info` answers and **its PGP signature verifies** against Proton's pinned fingerprint, the SRP handshake reaches the credential check (wrong password → `8002`), and the VPN endpoints are routed and gated as expected.
 
-225 automated tests pass, including RFC 8032 / RFC 7748 vectors, a GnuPG-produced cleartext signature, the live signed modulus, the routing/DNS/kill-switch command plan, the sudo wrapper, the click container format and byte-identical rebuilds.
+227 automated tests pass, including RFC 8032 / RFC 7748 vectors, a GnuPG-produced cleartext signature, the live signed modulus, the routing/DNS/kill-switch command plan, the sudo wrapper, the click container format and byte-identical rebuilds.
 
 ## Known limits
 
