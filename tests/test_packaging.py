@@ -128,3 +128,46 @@ def test_clickable_yaml_delegates_to_the_same_builder():
     assert "builder: custom" in content
     assert "tools/build_click.py" in content
     assert "ubuntu-touch-24.04-1.x" in content
+
+
+def test_builds_are_reproducible(tmp_path):
+    """Two builds of the same tree must be byte-identical, or a published hash
+    means nothing."""
+    first = tmp_path / "one" / "a.click"
+    second = tmp_path / "two" / "b.click"
+    first.parent.mkdir()
+    second.parent.mkdir()
+    for path in (first, second):
+        assert run(BUILD, "--arch", "arm64", "--quiet",
+                   "--output", str(path)).returncode == 0
+    assert first.read_bytes() == second.read_bytes()
+
+
+def test_source_date_epoch_is_honoured(tmp_path):
+    """SOURCE_DATE_EPOCH changes the stamped time but not between identical runs."""
+    first = tmp_path / "one.click"
+    second = tmp_path / "two.click"
+    env = dict(os.environ, SOURCE_DATE_EPOCH="1700000000")
+    for path in (first, second):
+        result = subprocess.run(
+            [sys.executable, BUILD, "--arch", "arm64", "--quiet",
+             "--output", str(path)],
+            capture_output=True, text=True, cwd=ROOT, env=env)
+        assert result.returncode == 0, result.stderr
+    assert first.read_bytes() == second.read_bytes()
+    with tarfile.open(first) as tar:
+        assert tar.getmember("manifest.json").mtime == 1700000000
+    # ...and it really is a different artefact from the default-timestamp build.
+    default = tmp_path / "default.click"
+    assert run(BUILD, "--arch", "arm64", "--quiet",
+               "--output", str(default)).returncode == 0
+    assert default.read_bytes() != first.read_bytes()
+
+
+def test_release_workflow_ships_the_committed_artefact():
+    with open(os.path.join(ROOT, ".github", "workflows", "release.yml")) as handle:
+        content = handle.read()
+    # It must not rebuild-and-attach (that would publish hashes nobody can match)
+    assert "cmp build/protonvpn.ut_1.0.0_arm64.click" in content
+    assert "gh release create" in content and "gh release upload" in content
+    assert "sha256sum -c SHA256SUMS" in content

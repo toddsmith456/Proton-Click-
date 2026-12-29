@@ -13,6 +13,8 @@ What this script does:
 * substitutes @CLICK_ARCH@ / @CLICK_FRAMEWORK@ / @APPARMOR_POLICY@,
 * picks the matching userspace WireGuard binary from src/vendor,
 * refuses to package anything that looks like a secret (private keys, sessions),
+* is reproducible: timestamps come from SOURCE_DATE_EPOCH (default 0), so the
+  same tree produces the same bytes - and therefore the same SHA-256 - anywhere,
 * writes a click whose layout matches what the device expects.
 """
 
@@ -44,6 +46,25 @@ SECRET_PATTERNS = (
     re.compile(rb"BEGIN [A-Z ]*PRIVATE KEY"),
     re.compile(rb'"refresh_token"\s*:\s*"[^"]+"'),
 )
+
+
+def build_timestamp() -> int:
+    """Timestamp stamped into the archive, chosen so builds are reproducible.
+
+    A click is just a tar inside gzip, and both store modification times.  Using
+    "now" would make two builds of identical sources differ byte for byte, which
+    makes a published hash meaningless.  ``SOURCE_DATE_EPOCH`` (the standard
+    reproducible-builds variable) wins if set; otherwise the epoch is used, so
+    building the same tree anywhere produces the same file.
+    """
+    value = os.environ.get("SOURCE_DATE_EPOCH")
+    if value:
+        try:
+            return int(value)
+        except ValueError:
+            print("ignoring non-numeric SOURCE_DATE_EPOCH=%r" % value,
+                  file=sys.stderr)
+    return 0
 
 
 def version_from_manifest() -> str:
@@ -165,9 +186,12 @@ def build(arch: str, framework: str, output: str, include_tests: bool = False,
     output = os.path.abspath(output)
     os.makedirs(os.path.dirname(output) or ".", exist_ok=True)
 
-    mtime = int(time.time())
+    mtime = build_timestamp()
     with open(output, "wb") as raw:
-        with gzip.GzipFile(fileobj=raw, mode="wb", mtime=mtime) as gz:
+        # filename="" keeps the output name out of the gzip header: otherwise
+        # the same tree packaged as two different file names differs in bytes.
+        with gzip.GzipFile(fileobj=raw, mode="wb", mtime=mtime,
+                           filename="") as gz:
             with tarfile.open(fileobj=gz, mode="w",
                               format=tarfile.GNU_FORMAT) as tar:
                 for name in ("manifest.json", "protonvpn.desktop",

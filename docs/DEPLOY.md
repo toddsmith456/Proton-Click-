@@ -30,6 +30,13 @@ python3 tools/verify_click.py dist/protonvpn.ut_1.0.0_arm64.click --arch arm64
 (cd dist && sha256sum *.click > SHA256SUMS)
 ```
 
+Builds are reproducible: archive and gzip timestamps come from
+`SOURCE_DATE_EPOCH` (default 0), so rebuilding the same tree anywhere yields the
+same bytes and the same SHA-256. CI enforces that - it rebuilds the click, `cmp`s
+it against the committed one, and publishes the committed file, so the hash in
+`dist/SHA256SUMS`, the hash in the release, and the hash you get after a local
+build are all the same number.
+
 The committed artefact in `dist/` is arm64 for `ubuntu-touch-24.04-1.x`, which is
 what the Pixel 3a runs. `armhf` and `amd64` builds are produced by the same
 script; release them separately if you need them, since a click's framework and
